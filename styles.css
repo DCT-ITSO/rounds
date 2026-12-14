@@ -152,7 +152,7 @@ body{font-size:16px;line-height:1.5}
 .empty-title{font-size:17px}
 .empty-copy{font-size:14px}
 .form-label,.check-section-title{font-size:14px}
-.text-input,.select,.textarea{font-size:14px}
+.text-input,.select.form-control,.textarea{font-size:14px}
 .choice label{min-height:46px;font-size:13px}
 .upload-zone strong{font-size:14px}
 .upload-zone span,.upload-zone input{font-size:12px}
@@ -382,7 +382,7 @@ body{font-size:16px;line-height:1.5}
 /* Dialog and selection controls use the same readable scale */
 .dialog-title{font-size:17px}
 .dialog-description{font-size:13px;line-height:1.5}
-.form-hint{font-size:12px;line-height:1.45}
+.form-hint{font-size:13px;line-height:1.45}
 .day-check span{min-width:42px;height:40px;font-size:12px}
 :root[data-theme="dark"] .dialog-foot{background:var(--surface)}
 :root[data-theme="dark"] .day-check span{border-color:#3f3f46;background:#18181b;color:#d4d4d8}
@@ -651,18 +651,18 @@ button[aria-busy="true"]{cursor:progress}
 
 /* Room schedule editor */
 .week-editor{overflow:hidden;margin-top:14px}
-.week-actions,.week-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+.week-actions,.week-inline{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
 .week-actions{padding:10px 14px;border-bottom:1px solid var(--border)}
 .week-count{margin-right:auto;color:var(--muted)}
 #week-scroll{overflow:auto;max-height:72vh;overscroll-behavior:contain}
 .week-layout,.week-head{display:grid;grid-template-columns:76px repeat(7,minmax(112px,1fr));min-width:860px}
-.week-layout{user-select:none;font-size:11px;font-variant-numeric:tabular-nums}
+.week-layout{user-select:none;font-size:13px;font-variant-numeric:tabular-nums}
 .week-head{position:sticky;top:0;grid-column:1/-1;z-index:4;background:var(--surface-strong);font-weight:600;text-align:center}
 .week-head span{padding:10px 0;border-bottom:1px solid var(--border)}
 .week-hours,.week-head span:first-child{position:sticky;left:0;z-index:3;background:var(--surface-strong)}
 .week-hours span{display:block;height:30px;text-align:right;padding:4px 9px 0 0;color:var(--muted)}
 .week-column{position:relative;border-left:1px solid var(--border)}
-.week-cell,.week-block,.week-mark{display:block;width:100%;border:0;font-size:11px;text-align:left}
+.week-cell,.week-block,.week-mark{display:block;width:100%;border:0;font-size:inherit;text-align:left}
 .week-cell{height:30px;background:var(--surface);border-bottom:1px solid var(--border);cursor:crosshair}
 .week-cell:nth-child(odd){border-bottom-style:dashed}
 .week-cell:hover,.week-cell:focus-visible{background:color-mix(in srgb,var(--accent) 10%,var(--surface));outline:1px solid var(--accent);outline-offset:-1px}
@@ -675,13 +675,16 @@ button[aria-busy="true"]{cursor:progress}
 dialog.dialog.week-drawer{margin:0 0 0 auto;width:min(460px,100%);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0}
 .week-drawer[open]{display:flex;flex-direction:column}
 .week-drawer .dialog-body{flex:1;overflow:auto}
-.week-drawer .dialog-foot{flex-wrap:wrap}
+.week-drawer .dialog-foot{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.week-class-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.week-class-actions .button{font-size:14px;padding-inline:6px}
+.week-class-actions [data-entry="delete"]{color:var(--danger)}
 #grid-entry,#week-sections{display:grid;gap:12px}
 #grid-entry [hidden],#week-suggest:empty{display:none}
 .week-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #week-sections label{display:grid;grid-template-columns:72px 1fr;align-items:center}
-.week-inline label,#shared-toggle{display:flex;align-items:center;gap:4px;font-size:12px;min-height:32px}
+.week-inline label,#shared-toggle{display:flex;align-items:center;gap:4px;font-size:14px;min-height:36px}
 .week-inline input,#shared-toggle input{margin:0;accent-color:var(--accent)}
-.week-error{color:var(--danger);font-size:12px}
+.week-error{color:var(--danger);font-size:13px}
 #week-suggest{color:var(--muted)}
 @media(max-width:640px){.week-count{order:3;width:100%}.week-actions{padding:9px;gap:6px}.week-actions .button{min-height:36px}}

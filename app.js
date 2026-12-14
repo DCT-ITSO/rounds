@@ -196,6 +196,17 @@ function dialog(title,desc,body,footer,wide){
   d.className="dialog"+(wide?" wide":"");
   d.setAttribute("aria-labelledby","dialog-title");
   d.setAttribute("aria-describedby","dialog-description");
+  d.setAttribute("closedby","any");
+  if(!("closedBy" in d)){
+    // Older WebViews deliver backdrop events to the dialog itself.
+    const outside=e=>{
+      const r=d.getBoundingClientRect();
+      return e.target===d && (e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);
+    };
+    let startedOutside=false;
+    d.onpointerdown=e=>{startedOutside=e.button===0&&outside(e)};
+    d.onclick=e=>{if(startedOutside&&outside(e))d.close();startedOutside=false};
+  }
   d.innerHTML='<div class="dialog-head"><div><h2 id="dialog-title" class="dialog-title">'+esc(title)+'</h2><p id="dialog-description" class="dialog-description">'+esc(desc)+'</p></div><button class="icon-button" data-action="close" aria-label="Close">'+ico("close")+'</button></div><div class="dialog-body">'+body+'</div><div class="dialog-foot">'+footer+"</div>";
   d.addEventListener("close",()=>{d.querySelectorAll("form[data-pending=true]").forEach(releasePendingForm);if(s.refreshPending||s.loadedDate!==today())queueRefresh()},{once:true});
   if(!wasOpen){
@@ -345,7 +356,7 @@ function gridForm({index=-1,day=1,days=[day],start=480,end=start+60,source=gridP
       '<div id="week-sections">'+weekOrder.map(d=>section("section"+d,DAYS[d])).join("")+'</div>')+
     '<span class="week-error" role="alert"></span></form>';
   dialog(paint?"Paint classes":editing?"Edit "+DAYS[day]+" class":"Add classes",room.roomNumber+" · "+room.name+(editing?" · Only this weekday changes.":" · Weekly schedule"),body,
-    (editing?action("copy","Copy")+action("duplicate","Duplicate")+action("delete","Delete"):"")+
+    (editing?'<div class="week-class-actions">'+action("copy","Copy")+action("duplicate","Duplicate")+action("delete","Delete")+'</div>':"")+
     '<button class="button" data-action="close">Cancel</button><button class="button primary" id="entry-submit" form="grid-entry"></button>');
   const modal=$("#dialog"), form=$("#grid-entry"), f=form.elements;
   modal.classList.add("week-drawer");
