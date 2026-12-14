@@ -269,7 +269,7 @@ function overlap(aStart, aEnd, bStart, bEnd) {
 }
 function checkScheduleConflict(schedule, ignoreId = null, pending = []) {
   return [...store.schedules, ...pending].find((other) => {
-    if (!other.active || other.archived || other.id === ignoreId || other.roomId !== schedule.roomId) return false;
+    if (!other.active || other.archived || (ignoreId instanceof Set ? ignoreId.has(other.id) : other.id === ignoreId) || other.roomId !== schedule.roomId) return false;
     const sameDay = other.days.some((day) => schedule.days.includes(day));
     return sameDay && overlap(schedule.startTime, schedule.endTime, other.startTime, other.endTime);
   });
@@ -484,7 +484,15 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/schedules/bulk" && req.method === "POST") {
       if (!adminOnly(user)) return json(res, 403, { error: "Admin access is required." });
       const body = await readJson(req);
-      if (!Array.isArray(body.schedules) || body.schedules.length < 1 || body.schedules.length > 100) {
+      const removed = body.removed ?? [];
+      if (!Array.isArray(removed)) return json(res, 400, {error:"Invalid room plan."});
+      const ids = new Set();
+      for (const old of removed) {
+        const item = store.schedules.find(row => row.id === old?.id && row.roomId === body.roomId && row.active && !row.archived);
+        if (!item || item.revision !== old.revision || ids.has(item.id)) return json(res, 409, {error:"Schedule changed. Discard this draft and refresh."});
+        ids.add(item.id);
+      }
+      if (!Array.isArray(body.schedules) || (!ids.size && !body.schedules.length) || body.schedules.length > 100) {
         return json(res, 400, { error: "Add between 1 and 100 schedule slots." });
       }
       const pending = [];
@@ -500,14 +508,19 @@ const server = http.createServer(async (req, res) => {
           active: true,
           revision: 1
         };
-        const error = validateSchedule(schedule, null, pending);
+        const error = validateSchedule(schedule, ids, pending);
         if (error) return json(res, 400, { error });
         pending.push(schedule);
       }
       const created = pending.map((schedule) => ({ ...schedule, id: uid("schedule") }));
       const room = getRoom(String(body.roomId || ""));
+      for (const item of store.schedules.filter(row => ids.has(row.id))) {
+        item.active = false;
+        item.archived = true;
+        for (const round of store.rounds.filter(row => row.scheduleId === item.id && !row.completedAt)) round.voidedAt = nowIso();
+      }
       store.schedules.push(...created);
-      logAction("Schedules added", created.length + " time slots in room " + room.roomNumber, user);
+      logAction(ids.size ? "Room plan updated" : "Schedules added", created.length + " time slots in room " + room.roomNumber, user);
       await persist(); broadcast();
       return json(res, 201, { created: created.length });
     }

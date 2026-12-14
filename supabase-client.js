@@ -351,6 +351,7 @@
     }
 
     lastState = {
+      date,
       user,
       buildings,
       rooms,
@@ -437,13 +438,17 @@
     const user = await readCurrentUser();
     if (!user || user.role !== 'admin') fail('Only an Admin can change schedules.');
     if (!lastState) fail('Refresh the workspace before changing schedules.');
-    if (!Array.isArray(payload.schedules) || payload.schedules.length < 1 || payload.schedules.length > 100) {
+    const old = payload.removed || [];
+    if (!Array.isArray(old)) fail('Invalid room plan.');
+    const removed = new Set(old.map(item => item.id));
+    const retained = lastState.schedules.filter(item => !removed.has(item.id) && (!item.effectiveEnd || item.effectiveEnd >= lastState.date));
+    if (!Array.isArray(payload.schedules) || (!old.length && !payload.schedules.length) || payload.schedules.length > 100) {
       fail('Add between 1 and 100 schedule slots.');
     }
     const pending = [];
     const rows = payload.schedules.map(item => {
       const schedule = { ...item, roomId: payload.roomId };
-      const days = validateSchedule(schedule, lastState.schedules, null, pending);
+      const days = validateSchedule(schedule, retained, null, pending);
       pending.push({
         roomId: schedule.roomId,
         days,
@@ -452,8 +457,16 @@
         active: true,
         archived: false
       });
-      return schedulePayload(schedule, days, user.id);
+      const row = schedulePayload(schedule, days, user.id);
+      if (old.length) row.effective_end = item.effectiveEnd || null;
+      return row;
     });
+    if (old.length) {
+      const result = await client.rpc('save_room_plan', {
+        p_room: payload.roomId, p_old: old.map(item => ({id:item.id, updated_at:item.updatedAt})), p_rows: rows
+      });
+      return {saved:true, created:unwrap(result, 'Could not save the room plan.')};
+    }
     const inserted = unwrap(
       await client.from('schedules').insert(rows).select('id'),
       'Could not add the schedules.'

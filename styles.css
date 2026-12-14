@@ -648,3 +648,40 @@ button[aria-busy="true"]{cursor:progress}
 .planner-section-row .form-field{min-width:0}
 .planner-section-remove{justify-self:end}
 @media(max-width:780px){.planner-section-row{grid-template-columns:minmax(0,1fr);gap:8px}.planner-section-remove{justify-self:start}}
+
+/* Room schedule editor */
+.week-editor{overflow:hidden;margin-top:14px}
+.week-actions,.week-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+.week-actions{padding:10px 14px;border-bottom:1px solid var(--border)}
+.week-count{margin-right:auto;color:var(--muted)}
+#week-scroll{overflow:auto;max-height:72vh;overscroll-behavior:contain}
+.week-layout,.week-head{display:grid;grid-template-columns:76px repeat(7,minmax(112px,1fr));min-width:860px}
+.week-layout{user-select:none;font-size:11px;font-variant-numeric:tabular-nums}
+.week-head{position:sticky;top:0;grid-column:1/-1;z-index:4;background:var(--surface-strong);font-weight:600;text-align:center}
+.week-head span{padding:10px 0;border-bottom:1px solid var(--border)}
+.week-hours,.week-head span:first-child{position:sticky;left:0;z-index:3;background:var(--surface-strong)}
+.week-hours span{display:block;height:30px;text-align:right;padding:4px 9px 0 0;color:var(--muted)}
+.week-column{position:relative;border-left:1px solid var(--border)}
+.week-cell,.week-block,.week-mark{display:block;width:100%;border:0;font-size:11px;text-align:left}
+.week-cell{height:30px;background:var(--surface);border-bottom:1px solid var(--border);cursor:crosshair}
+.week-cell:nth-child(odd){border-bottom-style:dashed}
+.week-cell:hover,.week-cell:focus-visible{background:color-mix(in srgb,var(--accent) 10%,var(--surface));outline:1px solid var(--accent);outline-offset:-1px}
+.week-block,.week-mark{position:absolute;left:1px;width:calc(100% - 2px);border-radius:5px;padding:4px 6px;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:2px;cursor:grab;line-height:1.4;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));overflow-wrap:anywhere}
+.week-block.draft{border-color:var(--success);background:color-mix(in srgb,var(--success) 13%,var(--surface))}
+.week-block:hover,.week-block:focus-visible,.week-block.chosen,.week-mark{outline:2px solid var(--accent);outline-offset:-2px}
+.week-block i{position:absolute;bottom:0;left:0;right:0;height:9px;cursor:ns-resize}
+.week-block i:after{content:"";display:block;background:currentColor;opacity:.4;width:20px;height:2px;margin:4px auto}
+.week-mark{pointer-events:none;cursor:crosshair;z-index:2;background:color-mix(in srgb,var(--accent) 20%,var(--surface))}
+dialog.dialog.week-drawer{margin:0 0 0 auto;width:min(460px,100%);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+.week-drawer[open]{display:flex;flex-direction:column}
+.week-drawer .dialog-body{flex:1;overflow:auto}
+.week-drawer .dialog-foot{flex-wrap:wrap}
+#grid-entry,#week-sections{display:grid;gap:12px}
+#grid-entry [hidden],#week-suggest:empty{display:none}
+.week-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#week-sections label{display:grid;grid-template-columns:72px 1fr;align-items:center}
+.week-inline label,#shared-toggle{display:flex;align-items:center;gap:4px;font-size:12px;min-height:32px}
+.week-inline input,#shared-toggle input{margin:0;accent-color:var(--accent)}
+.week-error{color:var(--danger);font-size:12px}
+#week-suggest{color:var(--muted)}
+@media(max-width:640px){.week-count{order:3;width:100%}.week-actions{padding:9px;gap:6px}.week-actions .button{min-height:36px}}

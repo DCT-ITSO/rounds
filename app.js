@@ -32,7 +32,7 @@ function lockPendingForm(form,button){if(form.dataset.pending==="true")return fa
 function releasePendingForm(form){if(!form)return;let restore=pendingFormRestores.get(form);pendingFormRestores.delete(form);delete form.dataset.pending;restore?.()}
 async function withButtonBusy(button,label,action){let restore=setButtonBusy(button,label);try{return await action()}finally{restore()}}
 document.addEventListener("click",e=>{let button=e.target.closest("button");if(!button||button.disabled)return;let candidate={button,form:null};pendingActionCandidate=candidate;queueMicrotask(()=>{if(pendingActionCandidate===candidate)pendingActionCandidate=null})},true);
-document.addEventListener("submit",e=>{let form=e.target;if(!form?.matches?.("form"))return;if(form.dataset.pending==="true"){e.preventDefault();e.stopImmediatePropagation();return}let button=e.submitter||form.querySelector('button[type="submit"],input[type="submit"]')||(form.id?document.querySelector('[form="'+form.id+'"]'):null);lockPendingForm(form,button);form.querySelector(".form-error")?.remove();let candidate={button,form};pendingActionCandidate=candidate;queueMicrotask(()=>{if(pendingActionCandidate===candidate)pendingActionCandidate=null})},true);
+document.addEventListener("submit",e=>{let form=e.target;if(form.id==="grid-entry"||!form?.matches?.("form"))return;if(form.dataset.pending==="true"){e.preventDefault();e.stopImmediatePropagation();return}let button=e.submitter||form.querySelector('button[type="submit"],input[type="submit"]')||(form.id?document.querySelector('[form="'+form.id+'"]'):null);lockPendingForm(form,button);form.querySelector(".form-error")?.remove();let candidate={button,form};pendingActionCandidate=candidate;queueMicrotask(()=>{if(pendingActionCandidate===candidate)pendingActionCandidate=null})},true);
 async function api(url,opt){let candidate=pendingActionCandidate;pendingActionCandidate=null;let restore=null,form=candidate?.form;if(candidate&&!form)restore=setButtonBusy(candidate.button,pendingLabel(url,opt,candidate.button));if(form&&!pendingFormRestores.has(form))lockPendingForm(form,candidate.button);try{if(window.roundsSupabaseSetupError)throw Error(window.roundsSupabaseSetupError);if(window.roundsSupabase)return await window.roundsSupabase.api(url,opt);let r=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...(opt||{})});let j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Request failed.");return j}catch(error){if(form)releasePendingForm(form);throw error}finally{restore?.()}}
 function toast(title,msg,type){let isError=type==="error"||/^(could not|unable to|delete failed)/i.test(title),n=document.createElement("div");if(isError)document.querySelectorAll("#dialog form[data-pending=true]").forEach(releasePendingForm);n.className="toast"+(isError?" toast-error":"");n.setAttribute("role",isError?"alert":"status");n.innerHTML='<span class="toast-mark">'+ico(isError?"alert":"check",12)+'</span><div class="toast-copy"><strong>'+esc(title)+'</strong>'+esc(msg||"")+'</div>';$("#toast-region").append(n);setTimeout(()=>n.remove(),3800)}
 function showFormError(form,message){if(!form)return;releasePendingForm(form);let error=form.querySelector(".form-error");if(!error){error=document.createElement("div");error.className="form-error";error.setAttribute("role","alert");error.tabIndex=-1;form.prepend(error)}error.textContent=message||"Could not save. Review the form and try again.";error.focus({preventScroll:false})}
@@ -72,11 +72,13 @@ const tasks=()=>(s.data?.rounds||[]).filter(t=>!isArchivedLocation(s.data.rooms.
 function statusSignature(){return tasks().map(t=>t.id+":"+statusOf(t)).join("|")}
 function liveStatus(){return '<span class="network-state '+(s.live?"online":"offline")+'">'+(s.live?"Live updates":"Connecting")+'</span>'}
 function counts(){let a=tasks().map(statusOf);return{total:a.length,due:a.filter(x=>x==="due"||x==="progress").length,over:a.filter(x=>x==="overdue").length,issue:a.filter(x=>x==="issue").length,done:a.filter(x=>x==="checked"||x==="resolved").length,up:a.filter(x=>x==="upcoming").length}}
-function nav(){let a=[["overview","grid","Overview"],["rounds","rounds","Room rounds"],["schedule","calendar","Schedule"],["rooms","building","Buildings & rooms"],["team","users","Team"],["activity","activity","Activity"],["timetable","calendar","Room timetable"]];return s.user.role==="admin"?a:a.filter(x=>["overview","rounds","activity","timetable"].includes(x[0]))}
-function title(){return({overview:"Overview",rounds:"Room rounds",schedule:"Schedule",timetable:"Room timetable","schedule-planner":"Room planner",rooms:"Buildings & rooms",team:"Team",activity:"Activity"})[s.page]||"Overview"}
+function nav(){let a=[["overview","grid","Overview"],["rounds","rounds","Room rounds"],["schedule","calendar","Schedule"],["rooms","building","Buildings & rooms"],["team","users","Team"],["activity","activity","Activity"],["timetable","calendar",s.user.role==="admin"?"Schedule planner":"Room timetable"]];return s.user.role==="admin"?a:a.filter(x=>["overview","rounds","activity","timetable"].includes(x[0]))}
+function title(){return({overview:"Overview",rounds:"Room rounds",schedule:"Schedule",timetable:s.user.role==="admin"?"Schedule planner":"Room timetable","schedule-planner":"Room planner",rooms:"Buildings & rooms",team:"Team",activity:"Activity"})[s.page]||"Overview"}
 function navItem(item,mobile){let id=item[0],n=id==="rounds"?tasks().filter(t=>["due","overdue","issue"].includes(statusOf(t))).length:0,active=id==="schedule"?(s.page==="schedule"||s.page==="schedule-planner"):s.page===id;return '<button class="'+(mobile?"mobile-nav-link":"nav-link")+(active?" active":"")+'" data-page="'+id+'">'+ico(item[1])+'<span>'+esc(mobile&&id==="rooms"?"Buildings":item[2])+'</span>'+(!mobile&&id==="rounds"?'<span class="nav-count" data-pending-count '+(n?"":"hidden")+'>'+n+"</span>":"")+"</button>"}
 function demoBanner(){if(!s.data.demo||localStorage.getItem("rounds-hide-demo")==="1")return"";return '<div class="demo-banner">'+ico("shield")+'<span><strong>Demo workspace.</strong> Local JSON mode supports adding records and room checks. Full record management requires the Supabase workspace.</span><button class="banner-dismiss" data-action="dismiss" aria-label="Dismiss">'+ico("close",13)+"</button></div>"}
 function login(error,email){
+  roomDrafts.clear();
+  gridClip=gridBrush=gridSelection=gridPlan=null;
   app.innerHTML='<main class="login-shell"><section class="login-story"><div class="brand"><div class="brand-mark"><span></span><span></span><span></span></div><div class="brand-copy"><span class="brand-name">Rounds</span><span class="brand-meta">IT room checks</span></div></div><div class="login-story-content"><div class="login-eyebrow">Campus IT operations</div><h1 class="login-heading">Every room,<br><em>accounted for.</em></h1><p class="login-story-copy">A shared rounds queue for classroom handoffs, equipment checks, and issues that need follow-up.</p><div class="login-feature-strip"><span class="login-feature">'+ico("calendar")+'Schedule-led checks</span><span class="login-feature">'+ico("monitor")+'Room PC and display status</span><span class="login-feature">'+ico("users")+'Shared across the team</span></div></div><div class="login-story-foot">Responsive workspace for desktop and mobile rounds.</div></section><section class="login-panel"><div class="login-card"><div class="login-brand"><div class="brand-mark"><span></span><span></span><span></span></div><span class="brand-name">Rounds</span>'+themeToggleButton()+'</div><h2 class="login-title">Sign in to your workspace</h2><p class="login-subtitle">Use your Admin or IT Staff account to continue.</p><form class="login-form" id="login-form"><label class="form-field"><span class="form-label">Work email</span><input class="text-input" name="email" type="email" autocomplete="username" placeholder="name@school.edu" value="'+esc(email||"")+'" required></label><label class="form-field"><span class="form-label">Password</span><input class="text-input" name="password" type="password" autocomplete="current-password" required></label><div class="login-error '+(error?"show":"")+'" role="alert">'+esc(error||"")+'</div><button class="button primary login-submit">Sign in</button></form><div class="login-help">Use the account created in Supabase Auth.</div></div></section></main>';
   if(error)$("#login-form [name=password]").focus();
   $("#login-form").onsubmit=async e=>{e.preventDefault();let f=new FormData(e.currentTarget);try{let r=await api("/api/login",{method:"POST",body:JSON.stringify({email:f.get("email"),password:f.get("password")})});s.user=r.user;await load();connect()}catch(err){login(err.message,f.get("email"))}}
@@ -140,7 +142,7 @@ function schedulePage(){
   if(state.search){let q=state.search.toLowerCase();a=a.filter(x=>{let room=s.data.rooms.find(r=>r.id===x.roomId),building=buildingFor(x);return [x.instructor,x.course,x.section,room?.name,room?.roomNumber,building?.name,building?.code,x.days.map(d=>DAYS[d]).join(" ")].join(" ").toLowerCase().includes(q)})}
   a=sortList(a,{time:(x,y)=>x.startTime.localeCompare(y.startTime),room:(x,y)=>{let rx=s.data.rooms.find(r=>r.id===x.roomId),ry=s.data.rooms.find(r=>r.id===y.roomId);return textCompare((buildingFor(x)?.code||"")+" "+(rx?.roomNumber||""),(buildingFor(y)?.code||"")+" "+(ry?.roomNumber||""))},instructor:(x,y)=>textCompare(x.instructor,y.instructor),course:(x,y)=>textCompare(x.course,y.course)},state.sort);
   let active=a.filter(x=>x.active&&!x.archived).length,paused=a.filter(x=>!x.active&&!x.archived).length,filters=[{key:"building",label:"Filter by building",options:[["all","All buildings"],...s.data.buildings.map(b=>[b.id,b.name])]},{key:"state",label:"Filter by schedule status",options:archivedView?[["all","All archived records"],["archived","Archived or hidden"]]:[["all","All statuses"],["active","Active"],["paused","Paused"]]}],sorts=[["time_asc","Start time: earliest"],["time_desc","Start time: latest"],["room_asc","Room: A to Z"],["instructor_asc","Instructor: A to Z"],["course_asc","Course: A to Z"]];
-  return heading("Schedule","Add schedules manually or import a spreadsheet.",acts+'<button class="button" type="button" data-action="schedule-planner">'+ico("calendar")+'Room planner</button>')+'<section class="panel"><div class="panel-head"><div><h2 class="panel-title">Room schedule</h2><span class="panel-sub">'+(archivedView?archivedCount+" archived entries":active+" active · "+paused+" paused entries")+'</span></div><button class="button small" data-action="template">'+ico("download")+'Template</button></div><div class="record-toolbar">'+archiveTabs("schedules",activeCount,archivedCount)+'<span class="fine-print">Archived schedules do not create future handoff checks.</span></div>'+listControls("schedules","Search rooms, instructors, or courses",sorts,filters)+(a.length?'<div class="schedule-list">'+a.map(scheduleRow).join("")+'</div>':empty(archivedView?"No archived schedules":"No schedules match these filters",archivedView?"Archived schedules will appear here.":"Adjust the filters or reset them to see more schedules."))+'<div class="panel-foot"><span>Pausing keeps a schedule available to resume. Archiving hides it from active work.</span><span>'+esc(dateLabel())+'</span></div></section>'
+  return heading("Schedule","Add schedules manually or import a spreadsheet.",acts+'<button class="button" type="button" data-page="timetable">'+ico("calendar")+'Schedule planner</button>')+'<section class="panel"><div class="panel-head"><div><h2 class="panel-title">Room schedule</h2><span class="panel-sub">'+(archivedView?archivedCount+" archived entries":active+" active · "+paused+" paused entries")+'</span></div><button class="button small" data-action="template">'+ico("download")+'Template</button></div><div class="record-toolbar">'+archiveTabs("schedules",activeCount,archivedCount)+'<span class="fine-print">Archived schedules do not create future handoff checks.</span></div>'+listControls("schedules","Search rooms, instructors, or courses",sorts,filters)+(a.length?'<div class="schedule-list">'+a.map(scheduleRow).join("")+'</div>':empty(archivedView?"No archived schedules":"No schedules match these filters",archivedView?"Archived schedules will appear here.":"Adjust the filters or reset them to see more schedules."))+'<div class="panel-foot"><span>Pausing keeps a schedule available to resume. Archiving hides it from active work.</span><span>'+esc(dateLabel())+'</span></div></section>'
 }function roomsPage(){
   let archivedView=s.archiveView.rooms==="archived",state=s.lists.rooms,acts='<button class="button" data-action="building">'+ico("plus")+'Add building</button><button class="button primary" data-action="room">'+ico("plus")+'Add room</button>',all=s.data.buildings,ownArchivedRoom=r=>isArchivedRecord(r),activeBuildings=all.filter(b=>!isArchivedRecord(b)),archivedBuildings=all.filter(isArchivedRecord),activeRooms=s.data.rooms.filter(r=>!ownArchivedRoom(r)&&!isArchivedRecord(all.find(b=>b.id===r.buildingId))),archivedRooms=s.data.rooms.filter(r=>ownArchivedRoom(r)&&!isArchivedRecord(all.find(b=>b.id===r.buildingId))),activeCount=activeBuildings.length+activeRooms.length,archivedCount=archivedBuildings.length+archivedRooms.length,q=state.search.trim().toLowerCase();
   let grouped=all.filter(b=>archivedView?isArchivedRecord(b)||s.data.rooms.some(r=>r.buildingId===b.id&&ownArchivedRoom(r)):!isArchivedRecord(b));
@@ -228,9 +230,315 @@ function timetableGrid(schedules,roomLabel){
     esc(roomLabel)+' weekly timetable"><thead><tr><th scope="col">Start</th>'+
     DAYS.map(day=>'<th scope="col">'+day+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
+// Keep the original row references so only changed recurring schedules are replaced.
+const roomDrafts = new Map();
+let gridPlan, gridClip, gridBrush, gridSelection, gridSaving = false;
+const weekOrder = [1,2,3,4,5,6,0];
+const minutesOf = time => Number(time.slice(0,2))*60 + Number(time.slice(3,5));
+const gridTime = n => String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+function planChanges(plan) {
+  return {
+    removed:plan.base.filter(x=>!plan.rows.includes(x)).map(({id,revision,updatedAt})=>({id,revision,updatedAt})),
+    schedules:plan.rows.filter(x=>!plan.base.includes(x))
+  };
+}
+function redrawGrid(){
+  const scroller=$("#week-scroll"), top=scroller?.scrollTop, left=scroller?.scrollLeft;
+  render();
+  const next=$("#week-scroll");
+  if(next && scroller){next.scrollTop=top;next.scrollLeft=left}
+}
+function stageGrid(index,day,additions){
+  const plan=gridPlan;
+  const rows=plan.rows.flatMap((row,i)=>{
+    if(i!==index)return [row];
+    const days=row.days.filter(d=>d!==day);
+    return days.length?[{...row,days}]:[];
+  });
+  for(const row of additions){
+    if(row.endTime<=row.startTime||row.endTime>"23:59")return "Choose an end time later on the same day.";
+    const clash=rows.find(x=>x.startTime<row.endTime && x.endTime>row.startTime && row.days.some(d=>x.days.includes(d)));
+    if(clash)return DAYS[row.days.find(d=>clash.days.includes(d))]+" overlaps "+clash.course+" at "+fmtTime(clash.startTime)+".";
+    rows.push(row);
+  }
+  if(rows.filter(x=>!plan.base.includes(x)).length>100)return "Save this batch before adding more classes.";
+  // Each change builds fresh rows. Undo must never modify the saved recurrence.
+  console.assert(rows.every(row=>row.days.length && row.startTime<row.endTime),"Invalid planner draft");
+  plan.undo.push(plan.rows);
+  plan.rows=rows;
+  roomDrafts.set(plan.roomId,plan);
+  gridSelection=null;
+  return "";
+}
+function placeGrid(index,day,rows){
+  const error=stageGrid(index,day,rows);
+  if(error)return toast("Cannot place class",error,"error");
+  redrawGrid();
+}
+async function saveGrid(){
+  const plan=gridPlan;
+  if(gridSaving||!plan.undo.length)return;
+  const changes=planChanges(plan);
+  gridSaving=true;
+  redrawGrid();
+  try{
+    if(changes.removed.length||changes.schedules.length)
+      await api("/api/schedules/bulk",{method:"POST",body:JSON.stringify({roomId:plan.roomId,...changes})});
+    roomDrafts.delete(plan.roomId);
+    gridSelection=null;
+  }catch(err){
+    gridSaving=false;
+    redrawGrid();
+    return toast("Draft kept",err.message,"error");
+  }
+  try{await load();toast("Room plan saved")}
+  catch(err){toast("Saved • refresh the timetable",err.message,"error")}
+  finally{gridSaving=false;redrawGrid()}
+}
+function editableWeek(room,rooms,schedules){
+  const plan=roomDrafts.get(room.id)||{roomId:room.id,base:schedules,rows:schedules,undo:[]};
+  if(gridPlan!==plan)gridSelection=null;
+  gridPlan=plan;
+  const pos=rooms.indexOf(room), dirty=plan.undo.length;
+  const button=(cmd,label,disabled=false,style="")=>'<button type="button" class="button small '+style+'" data-grid="'+cmd+'" '+(disabled?"disabled":"")+'>'+esc(label)+'</button>';
+  const start=Math.min(420,...plan.rows.map(x=>Math.floor(minutesOf(x.startTime)/30)*30));
+  const end=Math.max(1260,...plan.rows.map(x=>Math.ceil(minutesOf(x.endTime)/30)*30));
+  const times=Array.from({length:(end-start)/30},(_,i)=>start+i*30);
+  const selected=gridSelection?.roomId===room.id?gridSelection:null;
+  const columns=weekOrder.map(day=>{
+    const cells=times.map(t=>'<button type="button" class="week-cell" data-minute="'+t+'" aria-label="'+DAYS[day]+' '+fmtTime(gridTime(t))+'"></button>').join("");
+    const blocks=plan.rows.map((row,i)=>{
+      if(!row.days.includes(day))return "";
+      const a=minutesOf(row.startTime), b=minutesOf(row.endTime);
+      const label=[row.course,row.section,row.instructor,fmtTime(row.startTime)+" – "+fmtTime(row.endTime)];
+      return '<button type="button" data-block="'+i+'" title="'+esc(label.join(" · "))+'" class="week-block'+(plan.base.includes(row)?"":" draft")+(selected?.index===i&&selected.day===day?" chosen":"")+'" style="top:'+ (a-start)+'px;height:'+(b-a)+'px">'+
+        '<strong>'+esc(label[0]+" "+label[1])+'</strong><span>'+esc(label[3])+'</span><span>'+esc(label[2])+'</span><i data-resize title="Drag to resize"></i></button>';
+    }).join("");
+    return '<div class="week-column" data-weekday="'+day+'">'+cells+blocks+'</div>';
+  }).join("");
+  return '<section class="panel week-editor" '+(gridSaving?'inert':'')+'><div class="week-actions">'+
+    button("prev","‹ Previous",!pos)+'<span>'+(pos+1)+' of '+rooms.length+'</span>'+button("next","Next ›",pos===rooms.length-1)+
+    '<span class="week-count">'+plan.rows.reduce((n,x)=>n+x.days.length,0)+' classes · '+(dirty?dirty+' unsaved actions':'Saved')+(roomDrafts.size>Number(!!dirty)?' · '+roomDrafts.size+' rooms with drafts':'')+'</span>'+
+    button("undo","Undo",!dirty)+button("discard","Discard",!dirty)+button("save",gridSaving?"Saving…":"Save changes",!dirty,"primary")+'</div>'+
+    '<div class="week-actions">'+button("new","＋ Add class")+button("paint",gridBrush?"Stop painting":"Paint mode",false,gridBrush?"primary":"")+
+    (gridBrush?button("brush",gridBrush.course+" · "+gridBrush.section+" · "+gridBrush.duration+" min"):
+      gridClip?button("paste","Paste "+gridClip.course+"…"):"")+
+    '<span class="form-hint">'+(gridBrush?"Click free times to place. Esc stops painting.":gridClip?"Click a free time to paste. Esc clears the copy.":"Drag across days and times to add. Drag a class to move it or its lower edge to resize.")+'</span></div>'+
+    '<div id="week-scroll" tabindex="0" aria-label="Weekly schedule editor"><div class="week-layout"><div class="week-head"><span>Time</span>'+weekOrder.map(d=>'<span>'+DAYS[d]+'</span>').join("")+'</div>'+
+    '<div class="week-hours">'+times.map(t=>'<span>'+fmtTime(gridTime(t))+'</span>').join("")+'</div>'+columns+'</div></div></section>';
+}
+function gridForm({index=-1,day=1,days=[day],start=480,end=start+60,source=gridPlan.rows[index],paint=false}={}){
+  const editing=index>=0, room=s.data.rooms.find(x=>x.id===gridPlan.roomId);
+  const field=(name,label,value,type="text",extra="")=>'<label class="form-field"><span class="form-label">'+label+'</span><input class="text-input" type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+extra+'></label>';
+  const text=(name,label)=>field(name,label,source?.[name],"text",'required list="planner-'+name+'-suggestions"');
+  const section=(name,label)=>field(name,label,source?.section,"text",'list="planner-section-suggestions"');
+  const duration=source?.duration|| (source?minutesOf(source.endTime)-minutesOf(source.startTime):end-start);
+  const choices=weekOrder.map(d=>'<label><input type="checkbox" value="'+d+'" name="days" '+(days.includes(d)?"checked":"")+'>'+DAYS[d]+'</label>').join("");
+  const action=(cmd,label)=>'<button class="button small" type="button" data-entry="'+cmd+'">'+label+'</button>';
+  const recent=paint?[...new Map([...s.data.schedules,...gridPlan.rows].filter(x=>!isArchivedRecord(x)).sort((a,b)=>textCompare(a.updatedAt,b.updatedAt)).map(x=>[JSON.stringify([x.course,x.instructor]),x])).values()].slice(-8).reverse():[];
+  const presets=recent.length?'<label class="form-field"><span class="form-label">Recent classes</span><select class="select form-control" name="recent"><option value="">Choose a class…</option>'+recent.map((x,i)=>'<option value="'+i+'">'+esc(x.course+" · "+x.instructor)+'</option>').join("")+'</select></label>':"";
+  const body='<form id="grid-entry">'+plannerSuggestions()+presets+text("course","Course or class")+text("instructor","Instructor")+
+    '<div id="week-suggest" class="week-inline"></div>'+
+    (paint?field("duration","Duration in minutes",duration,"number",'required min="1" max="1439"')+section("section","Section"):
+      '<div class="week-pair">'+field("startTime","Start",gridTime(start),"time","required")+field("endTime","End",gridTime(Math.min(1439,editing?end:start+duration)),"time","required")+'</div>'+
+      '<div class="week-inline">'+choices+'</div><label id="shared-toggle"><input type="checkbox" name="shared"> Same section for all days</label>'+
+      '<div id="week-sections">'+weekOrder.map(d=>section("section"+d,DAYS[d])).join("")+'</div>')+
+    '<span class="week-error" role="alert"></span></form>';
+  dialog(paint?"Paint classes":editing?"Edit "+DAYS[day]+" class":"Add classes",room.roomNumber+" · "+room.name+(editing?" · Only this weekday changes.":" · Weekly schedule"),body,
+    (editing?action("copy","Copy")+action("duplicate","Duplicate")+action("delete","Delete"):"")+
+    '<button class="button" data-action="close">Cancel</button><button class="button primary" id="entry-submit" form="grid-entry"></button>');
+  const modal=$("#dialog"), form=$("#grid-entry"), f=form.elements;
+  modal.classList.add("week-drawer");
+  const chosen=()=>[...form.querySelectorAll('[name=days]:checked')].map(x=>+x.value);
+  function sync(){
+    const ds=chosen();
+    if(!paint){
+      $("#shared-toggle").hidden=ds.length<2;
+      for(const d of weekOrder){
+        const input=f["section"+d];
+        input.parentElement.hidden=!ds.includes(d)||(f.shared.checked&&ds[0]!==d);
+        input.parentElement.firstChild.textContent=f.shared.checked&&ds.length>1?"All days":DAYS[d];
+      }
+    }
+    $("#entry-submit").textContent=paint?"Start painting":editing?"Apply changes":"Add "+ds.length+(ds.length===1?" class":" classes");
+  }
+  function suggest(){
+    const matches=[...gridPlan.rows,...s.data.schedules].filter(x=>x.course.toLowerCase()===f.course.value.trim().toLowerCase());
+    const buttons=new Map();
+    for(const x of matches){
+      const n=minutesOf(x.endTime)-minutesOf(x.startTime);
+      buttons.set(x.instructor+" · "+n+" min",()=>{
+        f.instructor.value=x.instructor;
+        if(paint)f.duration.value=n;
+        else f.endTime.value=gridTime(Math.min(1439,minutesOf(f.startTime.value||"08:00")+n));
+      });
+    }
+    const box=$("#week-suggest");
+    box.replaceChildren();
+    for(const [label,apply] of [...buttons].slice(0,5)){
+      const b=document.createElement("button");
+      b.type="button";b.className="button small";b.textContent=label;b.onclick=apply;box.append(b);
+    }
+    if(matches.length){
+      const values=[...new Set(matches.map(x=>x.section).filter(Boolean))];
+      if(values.length)box.append("Previous sections · "+values.join(", "));
+    }
+  }
+  if(f.recent)f.recent.onchange=()=>{
+    const x=recent[f.recent.value];
+    if(!x)return;
+    f.course.value=x.course;f.instructor.value=x.instructor;f.section.value=x.section||"";
+    f.duration.value=minutesOf(x.endTime)-minutesOf(x.startTime);
+    suggest();
+  };
+  f.course.oninput=suggest;
+  form.onchange=sync;
+  sync();suggest();
+  modal.querySelectorAll("[data-entry]").forEach(button=>button.onclick=()=>{
+    modal.close();
+    gridCommand(button.dataset.entry);
+  });
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const details={course:f.course.value.trim(),instructor:f.instructor.value.trim()};
+    const fail=message=>form.querySelector(".week-error").textContent=message;
+    if(!details.course||!details.instructor)return fail("Enter a course and instructor.");
+    if(paint){
+      gridBrush={...details,section:f.section.value.trim(),duration:+f.duration.value};
+      gridClip=null;
+    }else{
+      const ds=chosen(), groups=new Map();
+      if(!ds.length)return fail("Select at least one day.");
+      for(const d of ds){
+        const section=f["section"+(f.shared.checked?ds[0]:d)].value.trim();
+        if(!groups.has(section))groups.set(section,[]);
+        groups.get(section).push(d);
+      }
+      const rows=[...groups].map(([section,days])=>({...details,section,days,startTime:f.startTime.value,endTime:f.endTime.value,effectiveEnd:editing?source.effectiveEnd:null}));
+      const error=stageGrid(index,day,rows);
+      if(error)return fail(error);
+      gridClip=null;
+    }
+    modal.close();redrawGrid();
+  };
+}
+function gridCommand(cmd){
+  if(gridSaving)return;
+  const plan=gridPlan, sel=gridSelection?.roomId===plan.roomId?gridSelection:null;
+  const source=sel&&plan.rows[sel.index];
+  if(cmd==="save")return saveGrid();
+  if(cmd==="prev"||cmd==="next"){
+    const picker=$('[data-timetable="roomId"]');
+    picker.selectedIndex+=cmd==="prev"?-1:1;
+    s.timetable.roomId=picker.value;
+    gridSelection=null;
+  }
+  if(cmd==="undo"&&plan.undo.length){
+    plan.rows=plan.undo.pop();
+    if(!plan.undo.length)roomDrafts.delete(plan.roomId);
+    gridSelection=null;
+  }
+  if(cmd==="discard"&&confirm("Discard all unsaved changes for this room?")){
+    roomDrafts.delete(plan.roomId);gridSelection=null;
+  }
+  if(cmd==="new")return gridForm();
+  if(cmd==="brush"||cmd==="paint"&&!gridBrush)return gridForm({paint:true,source:gridBrush||gridClip||source});
+  if(cmd==="paint"||cmd==="clear"){gridBrush=gridClip=gridSelection=null}
+  if(cmd==="delete"&&source)return placeGrid(sel.index,sel.day,[]);
+  if(cmd==="copy"&&source){gridClip=source;gridBrush=null}
+  if(cmd==="duplicate"&&source){
+    const next=weekOrder[(weekOrder.indexOf(sel.day)+1)%7];
+    return gridForm({source,day:next,start:minutesOf(source.startTime)});
+  }
+  if(cmd==="paste"&&gridClip)return gridForm({source:gridClip,day:sel?.day,start:sel?.minute??480});
+  redrawGrid();
+}
+function bindWeek(editor){
+  const plan=gridPlan;
+  let dragged=false;
+  function select(target){
+    const day=+target.closest("[data-weekday]").dataset.weekday;
+    gridSelection={roomId:plan.roomId,day,index:Number(target.dataset.block),minute:Number(target.dataset.minute)};
+    return gridSelection;
+  }
+  editor.onfocusin=e=>{if(e.target.matches(".week-cell,.week-block"))select(e.target)};
+  editor.onclick=e=>{
+    const cmd=e.target.closest("[data-grid]")?.dataset.grid;
+    if(cmd)return gridCommand(cmd);
+    const target=e.target.closest(".week-cell,.week-block");
+    if(!target||dragged&&e.detail||gridSaving)return;
+    const {index,day,minute}=select(target), item=plan.rows[index];
+    if(item)return gridForm({index,day,start:minutesOf(item.startTime),end:minutesOf(item.endTime)});
+    const copy=gridBrush||gridClip;
+    if(!copy)return gridForm({day,start:minute});
+    const duration=copy.duration||minutesOf(copy.endTime)-minutesOf(copy.startTime);
+    const {course,instructor,section}=copy;
+    const error=stageGrid(-1,day,[{course,instructor,section,days:[day],startTime:gridTime(minute),endTime:gridTime(minute+duration)}]);
+    if(error)return toast("Cannot place class",error,"error");
+    gridClip=null;redrawGrid();
+  };
+  editor.onpointerdown=e=>{
+    dragged=false;
+    const target=e.target.closest(".week-cell,.week-block");
+    if(gridSaving||!target||e.button!==0||e.pointerType==="touch")return;
+    const {index,day,minute}=select(target), item=plan.rows[index], resize=e.target.hasAttribute("data-resize");
+    const cols=[...editor.querySelectorAll(".week-column")], from=weekOrder.indexOf(day);
+    const first=+cols[0].firstChild.dataset.minute;
+    const origin=item?minutesOf(item.startTime):minute;
+    let result;
+    target.setPointerCapture(e.pointerId);
+    target.onpointermove=move=>{
+      if(!dragged&&Math.hypot(move.clientX-e.clientX,move.clientY-e.clientY)<5)return;
+      dragged=true;
+      const to=cols.findIndex(col=>{const r=col.getBoundingClientRect();return move.clientX>=r.left&&move.clientX<r.right});
+      const y=move.clientY-cols[0].getBoundingClientRect().top;
+      editor.querySelectorAll(".week-mark").forEach(x=>x.remove());
+      result=null;
+      if(to<0||y<0||y>cols[0].offsetHeight)return;
+
+      const start=item?resize?origin:origin+Math.round((move.clientY-e.clientY)/30)*30:Math.min(origin,first+Math.round(y/30)*30);
+      const boundary=first+Math.round(y/30)*30;
+      const end=item?resize?boundary:start+minutesOf(item.endTime)-origin:Math.max(origin+30,boundary);
+      if(start<0||end<=start||end>1440)return;
+      const days=item?[resize?day:weekOrder[to]]:weekOrder.slice(Math.min(from,to),Math.max(from,to)+1);
+      result={days,start,end:Math.min(1439,end)};
+      for(const d of days){
+        const mark=document.createElement("div");
+        mark.className="week-mark";mark.style.top=(start-first)+"px";mark.style.height=(end-start)+"px";
+        mark.textContent=gridTime(start)+"–"+gridTime(result.end);
+        cols[weekOrder.indexOf(d)].append(mark);
+      }
+    };
+    target.onpointerup=up=>{
+      target.onpointermove=null;
+      editor.querySelectorAll(".week-mark").forEach(x=>x.remove());
+      if(!result||!editor.isConnected||up.type==="pointercancel")return;
+      if(!item)return gridForm(result);
+      placeGrid(index,day,[{...item,days:result.days,startTime:gridTime(result.start),endTime:gridTime(result.end)}]);
+    };
+    target.onpointercancel=target.onpointerup;
+  };
+  document.onkeydown=e=>{
+    if(!editor.isConnected||$("#dialog")?.open||gridSaving)return;
+    if(e.target.matches("input,select,textarea")||e.repeat)return;
+    const cmd=e.ctrlKey||e.metaKey?({c:"copy",v:"paste",d:"duplicate",z:"undo"})[e.key.toLowerCase()]:
+      ({Delete:"delete",Escape:"clear"})[e.key];
+    if(!cmd||e.target.closest?.("input,textarea,select,[contenteditable]"))return;
+    if(["copy","duplicate","delete"].includes(cmd)&&!plan.rows[gridSelection?.index])return;
+    if(cmd==="paste"&&!gridClip)return;
+    e.preventDefault();
+    if(cmd==="paste"&&e.target.matches(".week-cell"))return e.target.click();
+    gridCommand(cmd);
+  };
+}
+window.addEventListener("beforeunload",e=>{
+  if(roomDrafts.size){e.preventDefault();e.returnValue=""}
+});
+
 function timetablePage(){
   const selected=s.timetable, buildings=activeBuildings().filter(building=>roomsForBuilding(building.id).length);
-  const head=heading("Room timetable","View the full week for a room.",buildings.length&&s.user.role==="admin"?'<button class="button primary" type="button" data-action="schedule">'+ico("plus")+'Add schedule</button>':"");
+  const admin=s.user.role==="admin";
+  const head=admin?heading("Schedule planner","Choose a room and place recurring classes. Save each room when ready.",'<button class="button" data-action="schedule-planner">Form entry</button>'):heading("Room timetable","View the full week for a room.","");
   if(!buildings.length)return head+'<section class="panel">'+empty("No rooms available","Add an active room to see a timetable.")+"</section>";
   if(!buildings.some(item=>item.id===selected.buildingId))selected.buildingId=buildings[0].id;
   const rooms=roomsForBuilding(selected.buildingId).sort((a,b)=>textCompare(a.roomNumber,b.roomNumber));
@@ -246,12 +554,18 @@ function timetablePage(){
     buildings.map(item=>option(item.id,item.name,selected.buildingId)).join("")+'</select></label>'+
     '<label class="form-field"><span class="form-label" id="timetable-room-label">Room</span><select class="select form-control" aria-labelledby="timetable-room-label" data-timetable="roomId">'+
     rooms.map(item=>option(item.id,item.roomNumber+" · "+item.name,room.id)).join("")+'</select></label></div></section>';
+  if(admin)return head+filters+editableWeek(room,rooms,schedules);
   return head+filters+'<section class="panel">'+(schedules.length?timetableGrid(schedules,roomLabel):
     empty("No classes scheduled","Choose another room to view its timetable."))+"</section>";
 }
 function plannerDraft(){return{instructor:'',course:'',startTime:'',endTime:'',sections:[{section:'',days:[]}]}}
 function plannerScheduleCount(){return s.schedulePlanner.drafts.reduce((count,draft)=>count+draft.sections.length,0)}
-function openSchedulePlanner(){let buildings=activeBuildings(),planner=s.schedulePlanner;if(!buildings.some(item=>item.id===planner.buildingId)){planner.buildingId=buildings[0]?.id||'';planner.roomId='';planner.roomQuery='';planner.drafts=[]}s.page='schedule-planner';render()}
+function openSchedulePlanner(){let buildings=activeBuildings(),planner=s.schedulePlanner;
+  if(s.page==="timetable"&&!planner.drafts.length){
+    const room=s.data.rooms.find(item=>item.id===s.timetable.roomId);
+    if(room)Object.assign(planner,{buildingId:room.buildingId,roomId:room.id,roomQuery:room.roomNumber+" · "+room.name+" · Floor "+(room.floor||"1")});
+  }
+  if(!buildings.some(item=>item.id===planner.buildingId)){planner.buildingId=buildings[0]?.id||'';planner.roomId='';planner.roomQuery='';planner.drafts=[]}s.page='schedule-planner';render()}
 function plannerWeekMarkup(roomId){
   const actions=item=>{
     if(s.data.demo)return '';
@@ -615,17 +929,18 @@ function bind(){
       if(a==='notice'){s.notice=!s.notice;s.menu=false;return render()}
       if(a==='menu'){s.menu=!s.menu;s.notice=false;return render()}
       if(a==='close')return $('#dialog').close()
-      if(a==='logout'){await api('/api/logout',{method:'POST',body:'{}'});events?.close();window.roundsSupabase?.unsubscribe();s.live=false;s.menu=false;s.more=false;s.alertStatusSignature=null;s.issuePage=null;s.loadedDate=null;s.refreshPending=false;refreshSession++;clearTimeout(refreshTimer);refreshTimer=null;s.user=null;s.data=null;return login('')}
+      if(a==='logout'){if(gridSaving||roomDrafts.size&&!confirm('Discard unsaved room plans and sign out?'))return;await api('/api/logout',{method:'POST',body:'{}'});events?.close();window.roundsSupabase?.unsubscribe();s.live=false;s.menu=false;s.more=false;s.alertStatusSignature=null;s.issuePage=null;s.loadedDate=null;s.refreshPending=false;refreshSession++;clearTimeout(refreshTimer);refreshTimer=null;s.user=null;s.data=null;return login('')}
       if(a==='check'&&t){if(!t.claimedBy){await api('/api/rounds/'+id+'/claim',{method:'POST',body:'{}'});await load();t=tasks().find(x=>x.id===id);toast('Room check claimed','This room is marked in progress for you.')}if(t)return checkForm(t,false);return toast('Check unavailable','The schedule changed. Choose a current round.','error')}
       if(a==='view'||a==='history-view'){let record=await api('/api/rounds/'+encodeURIComponent(id));checkForm(record.round,true);if(record.photoWarning)toast('Photo unavailable',record.photoWarning,'error');return}
       if(a==='resolve'&&(t||s.data.openIssues?.rounds.some(round=>round.id===id))){try{await api('/api/rounds/'+encodeURIComponent(id)+'/resolve',{method:'POST',body:'{}'})}finally{await load()}return toast('Issue resolved','The round history remains available.')}
     }catch(err){toast('Could not complete action',err.message)}
   };
   app.oninput=e=>{let input=e.target;if(input.matches('[data-room-picker-input]')){let hidden=app.querySelector('[data-room-picker-value="'+input.dataset.pickerId+'"]');if(hidden)hidden.value='';if(input.dataset.plannerRoom==='true'){let button=app.querySelector('[data-action="add-planner-slot"]');if(button)button.disabled=true}renderRoomOptions(input)}if(input.matches('[data-planner-index][data-planner-field]'))updatePlannerDraft(e);updateListControl(e)};
-  app.onchange=e=>{let target=e.target;if(target.matches('[data-room-building]'))clearRoomPicker(target);if(target.dataset.timetable){const field=target.dataset.timetable;s.timetable[field]=target.value;render();$('[data-timetable="'+field+'"]')?.focus();return}if(target.matches('[data-planner-building]')){s.schedulePlanner.buildingId=target.value;s.schedulePlanner.roomId='';s.schedulePlanner.roomQuery='';render()}if(target.matches('[data-planner-index][data-planner-field]'))updatePlannerDraft(e);updateListControl(e)};
+  app.onchange=e=>{let target=e.target;if(target.matches('[data-room-building]'))clearRoomPicker(target);if(target.dataset.timetable){if(gridSaving){target.value=s.timetable[target.dataset.timetable];return}gridSelection=null;const field=target.dataset.timetable;s.timetable[field]=target.value;render();$('[data-timetable="'+field+'"]')?.focus();return}if(target.matches('[data-planner-building]')){s.schedulePlanner.buildingId=target.value;s.schedulePlanner.roomId='';s.schedulePlanner.roomQuery='';render()}if(target.matches('[data-planner-index][data-planner-field]'))updatePlannerDraft(e);updateListControl(e)};
   app.onfocusin=e=>{if(e.target.matches('[data-room-picker-input]'))renderRoomOptions(e.target)};
   app.onfocusout=e=>{let input=e.target;if(input.matches('[data-room-picker-input]'))setTimeout(()=>{if(!input.closest('.room-combobox')?.contains(document.activeElement))closeRoomOptions(input)},100)};
   app.onkeydown=e=>{let input=e.target;if(!input.matches('[data-room-picker-input]'))return;let list=input.closest('.room-combobox')?.querySelector('[role="listbox"]'),options=[...(list?.querySelectorAll('[data-room-option]')||[])],active=Number(input.dataset.activeOption||'-1');if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();renderRoomOptions(input);options=[...(list?.querySelectorAll('[data-room-option]')||[])];if(!options.length)return;active=e.key==='ArrowDown'?(active+1)%options.length:(active<=0?options.length-1:active-1);input.dataset.activeOption=String(active);input.setAttribute('aria-activedescendant',options[active].id);options.forEach((option,index)=>option.setAttribute('aria-selected',String(index===active)));return}if(e.key==='Enter'&&input.getAttribute('aria-expanded')==='true'){e.preventDefault();if(options[active])chooseRoomOption(options[active]);else if(options.length)chooseRoomOption(options[0]);return}if(e.key==='Escape')closeRoomOptions(input)};
+  const editor=$('.week-editor');if(editor)bindWeek(editor);
   let plannerForm=$('#planner-form');if(plannerForm)plannerForm.onsubmit=submitPlanner;
 }
 let refreshWork, refreshTimer, refreshSession=0;
@@ -666,7 +981,7 @@ async function refreshWorkspace(session){
     s.loadedDate=date;
     if(s.page==="rounds"&&page!==null&&s.issuePage===page&&data.openIssues)s.issuePage=data.openIssues.page;
     const incoming=previous?data.audit.filter(x=>!previous.has(String(x.id))&&x.actorId!==s.user.id):[];
-    render();
+    if(s.page==="timetable"&&s.user.role==="admin")redrawGrid();else render();
     if(incoming.length){
       const latest=incoming[0];
       if(incoming.length>1)toast("New workspace activity",incoming.length+" changes. Latest: "+latest.action+" - "+latest.detail);
