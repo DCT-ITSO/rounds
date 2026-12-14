@@ -51,10 +51,8 @@
     if (!sessionResult.data.session) return null;
 
     const authResult = await client.auth.getUser();
-    if (authResult.error || !authResult.data.user) {
-      await client.auth.signOut();
-      return null;
-    }
+    if (authResult.error) fail(authResult.error.message || 'Could not verify your session. Try again.');
+    if (!authResult.data.user) return null;
 
     const result = await client.from('profiles')
       .select('*')
@@ -281,6 +279,22 @@
     };
   }
 
+  // Archived rows share the API row limit with active schedules.
+  async function loadSchedules() {
+    const rows = [];
+    let total;
+    do {
+      let query = client.from('schedules').select('*', rows.length ? {} : { count: 'exact' }).order('id').limit(500);
+      if (rows.length) query = query.gt('id', rows.at(-1).id);
+      const result = await query;
+      const page = unwrap(result, 'Could not load schedules.');
+      if (!rows.length) total = result.count;
+      if (!page.length) break;
+      rows.push(...page);
+    } while (rows.length < total);
+    return rows.sort((a,b) => a.start_time.localeCompare(b.start_time));
+  }
+
   async function loadState(date, issuePage) {
     const user = await readCurrentUser();
     if (!user) fail('Your session expired. Sign in again.');
@@ -290,7 +304,7 @@
     const base = await Promise.all([
       client.from('buildings').select('*').order('name'),
       client.from('rooms').select('*').order('room_number'),
-      client.from('schedules').select('*').order('start_time'),
+      loadSchedules(),
       client.from('rounds').select('*').eq('scheduled_date', date).neq('status', 'cancelled').order('scheduled_start'),
       client.from('rounds').select('*').eq('status', 'completed').order('completed_at', { ascending: false }).limit(100),
       client.from('profile_directory').select('*').order('full_name'),
@@ -299,7 +313,7 @@
 
     const buildingsRows = unwrap(base[0], 'Could not load buildings.');
     const roomsRows = unwrap(base[1], 'Could not load rooms.');
-    const schedulesRows = unwrap(base[2], 'Could not load schedules.');
+    const schedulesRows = base[2];
     const todayRows = unwrap(base[3], 'Could not load today’s rounds.');
     const historyRows = unwrap(base[4], 'Could not load check history.');
     const directoryRows = unwrap(base[5], 'Could not load the staff directory.');
@@ -322,12 +336,13 @@
     const allRoundRows = [...new Map(todayRows.concat(historyRows).map(row => [row.id, row])).values()];
     const roundIds = allRoundRows.map(row => row.id);
     let issueRows = [];
-    if (roundIds.length) {
+    // Keep the UUID filter short enough for proxies and the browser.
+    for (let offset = 0; offset < roundIds.length; offset += 75) {
       const result = await client.from('issues')
         .select('*')
-        .in('round_id', roundIds)
+        .in('round_id', roundIds.slice(offset, offset + 75))
         .order('reported_at', { ascending: false });
-      issueRows = unwrap(result, 'Could not load room issues.');
+      issueRows.push(...unwrap(result, 'Could not load room issues.'));
     }
     const issueMap = new Map();
     for (const issue of issueRows) {
@@ -394,9 +409,12 @@
     if (!room || room.active === false || room.archived || !building || building.active === false || building.archived) {
       fail('Choose a room in an active, non-archived building.');
     }
+    const start = payload.effectiveStart || lastState.date;
     const candidates = schedules.concat(pending || []);
     const overlap = candidates.find(item =>
       item.id !== excludedId &&
+      (!item.effectiveEnd || item.effectiveEnd >= start) &&
+      (!payload.effectiveEnd || !item.effectiveStart || item.effectiveStart <= payload.effectiveEnd) &&
       item.roomId === payload.roomId &&
       item.active !== false &&
       item.archived !== true &&
@@ -420,6 +438,7 @@
       start_time: payload.startTime,
       end_time: payload.endTime,
       is_active: payload.active !== false,
+      effective_start: lastState.date,
       created_by: userId
     };
   }
@@ -441,13 +460,13 @@
     const old = payload.removed || [];
     if (!Array.isArray(old)) fail('Invalid room plan.');
     const removed = new Set(old.map(item => item.id));
-    const retained = lastState.schedules.filter(item => !removed.has(item.id) && (!item.effectiveEnd || item.effectiveEnd >= lastState.date));
+    const retained = lastState.schedules.filter(item => !removed.has(item.id));
     if (!Array.isArray(payload.schedules) || (!old.length && !payload.schedules.length) || payload.schedules.length > 100) {
       fail('Add between 1 and 100 schedule slots.');
     }
     const pending = [];
     const rows = payload.schedules.map(item => {
-      const schedule = { ...item, roomId: payload.roomId };
+      const schedule = { ...item, roomId: payload.roomId, effectiveStart: lastState.date };
       const days = validateSchedule(schedule, retained, null, pending);
       pending.push({
         roomId: schedule.roomId,
@@ -478,10 +497,15 @@
     const user = await readCurrentUser();
     if (!user || user.role !== 'admin') fail('Only an Admin can change schedules.');
     if (!lastState) fail('Refresh the workspace before changing schedules.');
-    const days = validateSchedule(payload, lastState.schedules, id);
+    const saved = lastState.schedules.find(item => item.id === id);
+    if (!saved?.updatedAt) fail('Refresh the schedule before editing it.');
+    const days = validateSchedule({ ...payload, effectiveStart:saved.effectiveStart, effectiveEnd:saved.effectiveEnd }, lastState.schedules, id);
     const data = schedulePayload(payload, days, user.id);
     delete data.created_by;
-    unwrap(await client.from('schedules').update(data).eq('id', id).select('*').single(), 'Could not update the schedule.');
+    delete data.effective_start;
+    const result = await client.from('schedules').update(data).eq('id', id)
+      .eq('updated_at', payload.updatedAt || saved.updatedAt).select('id').maybeSingle();
+    if (!unwrap(result, 'Could not update the schedule.')) fail('This schedule changed. Close the form and refresh before editing again.');
     return { saved: true };
   }
 
@@ -581,8 +605,7 @@
     if (replacing && !selected.size) fail('Select at least one schedule to replace.');
     const oldSchedules = lastState.schedules.filter(item => item.updatedAt && selected.get(item.id) === item.updatedAt && item.active && !item.archived);
     if (oldSchedules.length !== selected.size) fail('A selected schedule changed. Refresh and select it again.');
-    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    const retained = replacing ? lastState.schedules.filter(item => !selected.has(item.id) && (!item.effectiveEnd || item.effectiveEnd >= date)) : lastState.schedules;
+    const retained = replacing ? lastState.schedules.filter(item => !selected.has(item.id)) : lastState.schedules;
 
     const errors = [];
     const rows = [];

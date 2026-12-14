@@ -120,6 +120,7 @@ function defaultStore() {
 
 function buildTasks(store, dateKey) {
   const day = weekdayFor(dateKey);
+  const completed = store.rounds.filter(row => row.date === dateKey && row.completedAt);
   const grouped = new Map();
   for (const schedule of store.schedules.filter((item) => item.active && item.days.includes(day))) {
     if (!grouped.has(schedule.roomId)) grouped.set(schedule.roomId, []);
@@ -133,7 +134,10 @@ function buildTasks(store, dateKey) {
       if (previousInstructor !== schedule.instructor) {
         const revision = Math.max(1, Number(schedule.revision) || 1);
         const id = revision > 1 ? schedule.id + "__v" + revision + "__" + dateKey : schedule.id + "__" + dateKey;
-        const saved = store.rounds.find((item) => item.id === id);
+        const saved = completed.find(row => row.roomId === roomId &&
+          row.scheduleSnapshot?.instructor === schedule.instructor &&
+          row.scheduleSnapshot.startTime === schedule.startTime &&
+          row.scheduleSnapshot.endTime === schedule.endTime) || store.rounds.find(item => item.id === id);
         output.push(saved || {
           id,
           scheduleId: schedule.id,
