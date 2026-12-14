@@ -639,7 +639,21 @@ button[aria-busy="true"]{cursor:progress}
 .replacement-schedules legend{padding:0 5px;font-weight:600}
 .replacement-list{max-height:12rem;overflow:auto}
 .replacement-list label:not([hidden]){display:flex;align-items:flex-start;gap:8px;padding:6px 2px;font-size:12px}
-.page-actions:has([data-action="replace-schedules"]){flex-wrap:wrap}
+.page-actions:has([data-page="timetable"]){flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:720px){
+  .page-actions:has([data-page="timetable"]) .button{flex:1 0 auto}
+  .page-actions:has([data-page="timetable"]) .button.primary{flex-basis:100%}
+}
+.nav-rounds-note{display:block;font-size:11px;font-weight:400;color:var(--muted);text-align:left}
+.stat-card:has(.stat-link){position:relative}
+.stat-link{padding:0;background:none;border:0;color:var(--accent);font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.stat-link::after{content:"";position:absolute;inset:0;border-radius:9px}
+.stat-link:hover::after,.stat-link:focus-visible::after{outline:2px solid var(--accent)}
+.demo-banner.check-summary{display:grid;gap:4px;overflow-wrap:anywhere}
+.check-handoff{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
+.check-handoff .status{white-space:nowrap}
+.week-count strong{color:var(--text)}
+.toast-region{pointer-events:none}
 
 .planner-sections{margin-top:16px;border-top:1px solid var(--border)}
 .planner-sections-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:12px 0}
