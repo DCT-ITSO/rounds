@@ -1,6 +1,6 @@
 # Rounds Mobile implementation plan
 
-Working checklist for the development team. Start with **A1**. The Capacitor project exists. Android push delivery and a signed school release are pending.
+Working checklist for the development team. Next up is the **A1 phone test**. GitHub Actions builds the debug APK. Android push delivery and a signed school release are pending.
 
 Use the task IDs when requesting work, for example “Implement A1 and A2.” Check a box only after the acceptance check passes. Record the date, commit, evidence and remaining gaps in the progress log. Update the linked guides alongside each feature. Keep credentials and actual staff or classroom data out of these files.
 
@@ -101,4 +101,5 @@ Guides · [Admin manual](docs/ADMIN_MANUAL.md) · [Maintenance](docs/MAINTENANCE
 | --- | --- | --- | --- |
 | 2026-12-16 | A0 and B baseline | [Architecture](docs/SYSTEM_OVERVIEW.md). Browser sample checked at 320–768 px. Room details truncated at 360 px. | A1 physical device build and B2 layout fixes |
 | 2026-12-16 | A1 partial | Shared web and mobile build, Capacitor sync and asset checks passed with placeholder settings. All 14 Node tests passed. | Gradle stopped before compilation because Java was unavailable. Need Android SDK, test backend and device for sign-in and restart checks. |
+| 2026-12-16 | A1 build verified | [GitHub Actions run 49745215397](https://github.com/DCT-ITSO/rounds/actions/runs/49745215397) built and uploaded Rounds-debug-1-1 from f7647de. | Install on a phone, verify both roles and restart. Use designated test records on the shared backend. |
 | 2026-12-16 | B2 browser layout | Long room and course details wrap. Chrome sample showed 9 AM, 1 PM and 4 PM handoffs without row overflow at 320, 360, 390, 412, 640 and 768 px. | Verify search, filter reset and check submission on hardware. |
