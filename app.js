@@ -243,19 +243,43 @@ function renderRoomOptions(input){let picker=input.closest('.room-combobox'),lis
 function closeRoomOptions(input){let picker=input?.closest('.room-combobox'),list=picker?.querySelector('[role="listbox"]');if(list)list.hidden=true;if(input)input.setAttribute('aria-expanded','false')}
 function chooseRoomOption(option){let pickerId=option.dataset.pickerId,input=app.querySelector('[data-picker-id="'+pickerId+'"][data-room-picker-input]'),hidden=app.querySelector('[data-room-picker-value="'+pickerId+'"]'),room=s.data.rooms.find(item=>item.id===option.dataset.roomId);if(!input||!hidden||!room)return;let label=room.roomNumber+' · '+room.name+' · Floor '+(room.floor||'—');input.value=label;hidden.value=room.id;closeRoomOptions(input);if(input.dataset.plannerRoom==='true'){s.schedulePlanner.roomId=room.id;s.schedulePlanner.roomQuery=label;render()}}
 function clearRoomPicker(select){let picker=select.closest('form')?.querySelector('.room-combobox');if(!picker)return;let input=picker.querySelector('[data-room-picker-input]'),hidden=picker.querySelector('[data-room-picker-value]');input.dataset.buildingId=select.value;input.value='';hidden.value='';input.disabled=!select.value;closeRoomOptions(input)}
+function weekTimes(rows){
+  const start=Math.min(420,...rows.map(x=>Math.floor(minutesOf(x.startTime)/30)*30));
+  const end=Math.max(1260,...rows.map(x=>Math.ceil(minutesOf(x.endTime)/30)*30));
+  return Array.from({length:(end-start)/30},(_,i)=>start+i*30);
+}
 function timetableGrid(schedules,roomLabel){
-  const slots=new Map();
-  for(const schedule of schedules){
-    if(!slots.has(schedule.startTime))slots.set(schedule.startTime,DAYS.map(()=>[]));
-    for(const day of schedule.days)slots.get(schedule.startTime)[day].push(schedule);
+  const times=weekTimes(schedules);
+  // Include exact boundaries for classes that start or end between half hours.
+  const ticks=new Set([...times,Math.min(1440,times.at(-1)+30)]);
+  for(const item of schedules){
+    ticks.add(minutesOf(item.startTime));
+    ticks.add(minutesOf(item.endTime));
   }
-  const rows=[...slots.keys()].sort().map(time=>'<tr><th scope="row">'+esc(fmtTime(time))+'</th>'+slots.get(time).map(entries=>
-    '<td>'+entries.map(item=>'<div class="timetable-class"><strong>'+esc(item.course)+
-      '</strong><span>'+esc(item.section)+'</span><span>'+esc(item.instructor)+
-      '</span><span>Until '+esc(fmtTime(item.endTime))+'</span></div>').join("")+'</td>').join("")+'</tr>').join("");
-  return '<p class="timetable-scroll-hint form-hint">Scroll across to see all seven days.</p><div class="data-table-wrap timetable-scroll" tabindex="0" role="region" aria-label="Weekly timetable"><table class="data-table timetable-grid" aria-label="'+
-    esc(roomLabel)+' weekly timetable"><thead><tr><th scope="col">Start</th>'+
-    DAYS.map(day=>'<th scope="col">'+day+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+  const edges=[...ticks].sort((a,b)=>a-b);
+  function range(a,b){
+    const from=fmtTime(gridTime(a)),to=fmtTime(gridTime(b%1440));
+    return (from.slice(-2)===to.slice(-2)?from.slice(0,-3):from)+"–"+to;
+  }
+  const rows=edges.slice(0,-1).map((start,i)=>'<tr><th scope="row">'+range(start,edges[i+1])+'</th>');
+  for(const day of weekOrder){
+    const classes=schedules.filter(x=>x.days.includes(day));
+    const slots=edges.map(time=>classes.filter(x=>minutesOf(x.startTime)<=time&&time<minutesOf(x.endTime)));
+    for(let i=0;i<rows.length;){
+      const entries=slots[i];
+      if(!entries.length){rows[i++]+='<td></td>';continue}
+      let end=i+1;
+      while(end<rows.length&&slots[end].length===entries.length&&entries.every((x,k)=>slots[end][k]===x))end++;
+      rows[i]+='<td class="occupied'+(edges[end]-edges[i]<=60?' compact':'')+'" rowspan="'+(end-i)+'">'+entries.map(x=>
+        '<div class="timetable-class"><strong>'+esc(x.course)+'</strong>'+
+        (x.section?'<span>'+esc(x.section)+'</span>':'')+'<span>'+esc(x.instructor)+'</span>'+
+        '<small>'+esc(range(minutesOf(x.startTime),minutesOf(x.endTime)))+'</small></div>').join("")+'</td>';
+      i=end;
+    }
+  }
+  return '<p class="timetable-scroll-hint form-hint">Scroll across to see all seven days.</p><div class="timetable-scroll" tabindex="0" role="region" aria-label="Weekly timetable"><table class="timetable-grid" aria-label="'+
+    esc(roomLabel)+' weekly timetable"><thead><tr><th scope="col">Time</th>'+
+    weekOrder.map(day=>'<th scope="col">'+DAYS[day]+'</th>').join("")+'</tr></thead><tbody>'+rows.join("</tr>")+'</tr></tbody></table></div>';
 }
 // Keep the original row references so only changed recurring schedules are replaced.
 const roomDrafts = new Map();
@@ -331,9 +355,7 @@ function editableWeek(room,rooms,schedules){
   gridPlan=plan;
   const pos=rooms.indexOf(room), dirty=plan.undo.length;
   const button=(cmd,label,disabled=false,style="")=>'<button type="button" class="button small '+style+'" data-grid="'+cmd+'" '+(disabled?"disabled":"")+'>'+esc(label)+'</button>';
-  const start=Math.min(420,...plan.rows.map(x=>Math.floor(minutesOf(x.startTime)/30)*30));
-  const end=Math.max(1260,...plan.rows.map(x=>Math.ceil(minutesOf(x.endTime)/30)*30));
-  const times=Array.from({length:(end-start)/30},(_,i)=>start+i*30);
+  const times=weekTimes(plan.rows), start=times[0];
   const selected=gridSelection?.roomId===room.id?gridSelection:null;
   const columns=weekOrder.map(day=>{
     const cells=times.map(t=>'<button type="button" class="week-cell" data-minute="'+t+'" aria-label="'+DAYS[day]+' '+fmtTime(gridTime(t))+'"></button>').join("");
