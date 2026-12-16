@@ -3,7 +3,8 @@ const path = require('node:path');
 const { isServiceRoleKey } = require('./supabase-key.cjs');
 
 const root = path.resolve(__dirname, '..');
-const output = path.join(root, 'dist');
+const mobile = process.argv.includes('--mobile');
+const output = path.join(root, mobile ? 'mobile/www' : 'dist');
 
 function readEnv(file) {
   const values = {};
@@ -103,6 +104,6 @@ html = replaceOnce(
   'Supabase client'
 );
 fs.writeFileSync(path.join(output, 'index.html'), html);
-fs.writeFileSync(path.join(output, '.nojekyll'), '');
+if (!mobile) fs.writeFileSync(path.join(output, '.nojekyll'), '');
 
-console.log(`Browser build created in ${path.relative(root, output)}.`);
+console.log(`Build created in ${path.relative(root, output)}.`);

@@ -1,5 +1,7 @@
 # Rounds
 
+[Android implementation plan](plan.md) · [School turnover checklist and guides](docs/TURNOVER_CHECKLIST.md)
+
 Rounds is a shared room-check workspace for campus IT. The Electron app signs in with Supabase Auth, stores shared records in Supabase, and receives live updates for room checks and issues.
 
 See [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) for the architecture and feature summary, and [HANDOFF.md](HANDOFF.md) for the current local changes and deployment steps.
@@ -55,7 +57,7 @@ The function verifies the caller’s active Admin profile before creating an IT 
 
 ## Phone access
 
-The Electron build runs on desktop. The interface has narrow-screen layouts, but Electron itself is not an Android app and the local Electron window is not accessible from phones. Phone use needs the companion web/PWA client hosted on HTTPS and connected to the same Supabase project.
+Phones can use the hosted web app over HTTPS. Electron runs on desktop. The [Capacitor Android project](docs/ANDROID_BUILD.md) packages the shared interface. Android push notifications and a signed school release are pending.
 
 ## Browser build and GitHub Pages
 
