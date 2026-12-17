@@ -17,6 +17,43 @@ function workspace(elements = {}, globals = {}) {
   return code => vm.runInContext(code, context);
 }
 
+test('Android Back dismisses the top layer and only backgrounds the app at the root', () => {
+  let pending = true;
+  const modal = { open: true, querySelector: () => pending, close() { this.open = false; } };
+  const picker = '[data-room-picker-input][aria-expanded="true"]';
+  const elements = {
+    '#dialog': modal,
+    [picker]: { closest() {}, setAttribute() { delete elements[picker]; } }
+  };
+  const window = new EventTarget();
+  const run = workspace(elements, { window });
+  run('render=()=>{}; s.user={role:"staff"}; s.data={}; s.page="rounds"; s.issuePage=0; s.more=true');
+  const back = () => !window.dispatchEvent(new Event('rounds-back', { cancelable: true }));
+  assert.equal(back(), true);
+  assert.equal(elements[picker], undefined);
+  assert.equal(back(), true);
+  assert.equal(modal.open, true);
+  pending = false;
+  assert.equal(back(), true);
+  assert.equal(modal.open, false);
+  assert.equal(run('s.more'), true);
+  assert.equal(back(), true);
+  assert.equal(run('s.more'), false);
+  assert.equal(run('s.issuePage'), 0);
+  assert.equal(back(), true);
+  assert.equal(run('s.issuePage'), null);
+  assert.equal(run('s.page'), 'rounds');
+  run('gridSaving=true');
+  assert.equal(back(), true);
+  assert.equal(run('s.page'), 'rounds');
+  run('gridSaving=false');
+  assert.equal(back(), true);
+  assert.equal(run('s.page'), 'overview');
+  assert.equal(back(), false);
+  run('s.user=null; s.data=null');
+  assert.equal(back(), false);
+});
+
 test('replacing an import disables submit and ignores an older read', async () => {
   const input = { files: [] };
   const submit = { disabled: false };

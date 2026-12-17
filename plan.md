@@ -1,13 +1,13 @@
 # Rounds Mobile implementation plan
 
-Working checklist for the development team. Next up is the **A1 phone test**. GitHub Actions builds the debug APK. Android push delivery and a signed school release are pending.
+Working checklist for the development team. Next up is **A2 — Android appearance and Back behavior**. GitHub Actions builds the debug APK. Android push delivery and a signed school release are pending.
 
 Use the task IDs when requesting work, for example “Implement A1 and A2.” Check a box only after the acceptance check passes. Record the date, commit, evidence and remaining gaps in the progress log. Update the linked guides alongside each feature. Keep credentials and actual staff or classroom data out of these files.
 
 ## A — Android foundation
 
 - [x] A0. Locate the existing Capacitor wrapper and confirm the package ID `com.rounds.campusit`. Electron remains the desktop client.
-- [ ] A1. Build a debug APK using GitHub Actions and the existing Pages Supabase configuration. Install it, sign in as staff and admin, and verify session recovery after restarting. Use designated demo records for changes.
+- [x] A1. Build a debug APK using GitHub Actions and the existing Pages Supabase configuration. Install it, sign in as staff and admin, and verify session recovery after restarting. Use designated demo records for changes.
 - [ ] A2. Check the icon, splash screen, system bars and Android Back behavior. Back should dismiss an open panel before leaving a screen.
 - [ ] A3. Register the Android app under school-owned Firebase. Request notification permission, register each installation, handle token refresh and detach it on logout or account change.
 - [ ] A4. Send a test message to one phone. Confirm both permission acceptance and denial leave the room list usable.
@@ -103,3 +103,7 @@ Guides · [Admin manual](docs/ADMIN_MANUAL.md) · [Maintenance](docs/MAINTENANCE
 | 2026-12-16 | A1 partial | Shared web and mobile build, Capacitor sync and asset checks passed with placeholder settings. All 14 Node tests passed. | Gradle stopped before compilation because Java was unavailable. Need Android SDK, test backend and device for sign-in and restart checks. |
 | 2026-12-16 | A1 build verified | [GitHub Actions run 49745215397](https://github.com/DCT-ITSO/rounds/actions/runs/49745215397) built and uploaded Rounds-debug-1-1 from f7647de. | Install on a phone, verify both roles and restart. Use designated test records on the shared backend. |
 | 2026-12-16 | B2 browser layout | Long room and course details wrap. Chrome sample showed 9 AM, 1 PM and 4 PM handoffs without row overflow at 320, 360, 390, 412, 640 and 768 px. | Verify search, filter reset and check submission on hardware. |
+| 2026-12-17 | A1 and B2 phone check | User confirmed installation, admin sign-in and session recovery after swiping away and reopening Rounds. Room rounds → Open issues → Room rounds returned to readable checks. The downloaded ZIP matched the f7647de artifact checksum. | Search, filter reset and check submission remain unverified on hardware. |
+| 2026-12-17 | Navigation with demo data | Local simulated staff and admin sessions returned to today's rounds and displayed 9 AM, 1 PM and 4 PM entries for the same room. All 14 regression tests passed. | Simulated sessions do not verify Android authentication. |
+| 2026-12-17 | A2 implementation | Added a vector launcher and splash, native system bar insets and layered Back handling. All 15 tests and Capacitor sync passed. | Run the [A2 phone checks](docs/ANDROID_BUILD.md#a2-phone-checks) on the new APK before closing A2. |
+| 2026-12-17 | A1 complete | User confirmed the staff account also stayed signed in after reopening the Android app built from f7647de. Both roles passed the phone test. | A2 appearance and Back behavior checks |

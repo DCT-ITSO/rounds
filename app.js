@@ -913,6 +913,25 @@ async function submitPlanner(e){
   toast("Schedules added",count+(count===1?" schedule saved":" schedules saved")+" for this room.");
   try{await load()}catch(error){toast("Saved, but refresh failed",error.message,"error")}
 }
+function handleAndroidBack(event){
+  const picker=$('[data-room-picker-input][aria-expanded="true"]');
+  const modal=$("#dialog");
+  const menuOpen=s.more||s.menu||s.notice;
+  if(!picker&&!modal?.open&&!menuOpen&&(!s.user||!s.data||s.page==="overview"))return;
+  event.preventDefault();
+  if(picker)return closeRoomOptions(picker);
+  if(modal?.open){
+    if(!modal.querySelector('[data-pending="true"],[aria-busy="true"]'))modal.close();
+    return;
+  }
+  if(gridSaving||s.schedulePlanner.saving)return;
+  if(menuOpen)s.more=s.menu=s.notice=false;
+  else if(s.page==="rounds"&&s.issuePage!==null)s.issuePage=null;
+  else if(s.page==="timetable"&&gridPlan&&(gridBrush||gridClip||gridSelection))return gridCommand("clear");
+  else s.page="overview";
+  render();
+}
+window.addEventListener("rounds-back",handleAndroidBack);
 function bind(){
   app.onclick=async e=>{
     if(!e.target.closest('.room-combobox'))app.querySelectorAll('[data-room-picker-input]').forEach(closeRoomOptions);

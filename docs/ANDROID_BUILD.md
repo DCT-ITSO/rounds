@@ -12,6 +12,14 @@ The [APK workflow](../.github/workflows/android-debug.yml) runs on relevant chan
 
 Each fresh runner can generate a different debug signing key. Android may block an in-place update. Preserve any unsaved work before uninstalling an older test build, which clears local data. Use only on authorized test phones.
 
+## A2 phone checks
+
+1. Launch from the phone's home screen. Check the three-bar Rounds mark on the launcher and cold-start splash. Look for clipping or a second splash.
+2. Try light and dark device themes. Check that status icons and navigation buttons remain legible. Rotate the phone and confirm the header and bottom tabs clear the camera cutout and system bars.
+3. Open Room rounds and focus Search. Check that the keyboard leaves the field visible. Try Back to hide the keyboard. Open the More menu and use Back again to dismiss it.
+4. Select **Open issues**. Back should return to today's rounds, then Overview, then background the app. Reopen Rounds and verify the session.
+5. As admin, open Add one class without entering data. Back should dismiss an expanded room picker before closing the form. Avoid saving or claiming live records.
+
 ## Optional local Windows build
 
 1. Complete [installation](INSTALLATION.md). Use a test backend for isolated checks.

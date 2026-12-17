@@ -2,6 +2,11 @@
   "appId": "com.rounds.campusit",
   "appName": "Rounds",
   "webDir": "mobile/www",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native"
+    }
+  },
   "server": {
     "androidScheme": "https"
   }
